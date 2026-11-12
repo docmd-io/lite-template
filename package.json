@@ -28,15 +28,18 @@
     "ejs",
     "template",
     "engine",
+    "template-engine",
     "micro",
     "lite",
     "async",
     "minimal",
     "lightweight",
+    "zero-dependency",
+    "html-templates",
+    "docmd",
     "typescript",
     "javascript",
-    "nodejs",
-    "docmd"
+    "nodejs"
   ],
   "author": {
     "name": "Ghazi",
@@ -50,6 +53,6 @@
     "url": "https://github.com/docmd-io/lite-template/issues"
   },
   "homepage": "https://docmd.io",
-  "funding": "https://github.com/sponsors/mgks",
+  "funding": "https://github.com/sponsors/docmd-io",
   "license": "MIT"
 }
