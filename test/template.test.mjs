@@ -121,3 +121,78 @@ describe('brute fuzz: every closed <%= %> pair renders the escaped value', () =>
     }
   });
 });
+
+describe('single evaluation, caching, whitespace slurp, and security guards', () => {
+  it('evaluates <%= expr %> and <%- expr %> expressions ONCE (no double evaluation)', async () => {
+    let calls = 0;
+    const fn = async () => {
+      calls++;
+      return `run-${calls}`;
+    };
+    const outEsc = await render('<%= await fn() %>', { fn });
+    assert.equal(outEsc, 'run-1');
+    assert.equal(calls, 1, 'escaped expression must evaluate exactly once');
+
+    const outRaw = await render('<%- await fn() %>', { fn });
+    assert.equal(outRaw, 'run-2');
+    assert.equal(calls, 2, 'raw expression must evaluate exactly once');
+  });
+
+  it('reuses compiled template from LRU cache unless cache: false', () => {
+    const fn1 = compile('<div><%= title %></div>');
+    const fn2 = compile('<div><%= title %></div>');
+    const fnNoCache = compile('<div><%= title %></div>', { cache: false });
+    assert.equal(fn1, fn2, 'compiled function should hit LRU cache');
+    assert.notEqual(fn1, fnNoCache, 'cache: false should bypass cache');
+  });
+
+  it('supports EJS whitespace trimming (<%_ and -%>)', async () => {
+    const out = await render('a   <%_ if (true) { -%>\nB\n<%_ } -%>\nc', {});
+    assert.equal(out, 'aB\nc');
+  });
+
+  it('enforces options.root path traversal boundary (CWE-22) and circular include depth', async () => {
+    const os = await import('node:os');
+    const fs = await import('node:fs/promises');
+    const path = await import('node:path');
+
+    const rootDir = await fs.mkdtemp(path.join(os.tmpdir(), 'lite-tpl-'));
+    const secretFile = path.join(os.tmpdir(), `lite-tpl-secret-${Date.now()}.ejs`);
+    await fs.writeFile(path.join(rootDir, 'safe.ejs'), 'SAFE:<%= val %>', 'utf8');
+    await fs.writeFile(path.join(rootDir, 'loop.ejs'), '<%- await include("loop") %>', 'utf8');
+    await fs.writeFile(secretFile, 'SECRET', 'utf8');
+
+    try {
+      const ok = await render(
+        '<%- await include("safe", { val: 42 }) %>',
+        {},
+        { filename: path.join(rootDir, 'index.ejs'), root: rootDir }
+      );
+      assert.equal(ok, 'SAFE:42');
+
+      const relEscape = path.relative(rootDir, secretFile);
+      await assert.rejects(
+        () =>
+          render(
+            `<%- await include(${JSON.stringify(relEscape)}) %>`,
+            {},
+            { filename: path.join(rootDir, 'index.ejs'), root: rootDir }
+          ),
+        /escapes configured template root/
+      );
+
+      await assert.rejects(
+        () =>
+          render(
+            '<%- await include("loop") %>',
+            {},
+            { filename: path.join(rootDir, 'index.ejs'), root: rootDir }
+          ),
+        /Maximum template include depth/
+      );
+    } finally {
+      await fs.rm(rootDir, { recursive: true, force: true });
+      await fs.rm(secretFile, { force: true });
+    }
+  });
+});
