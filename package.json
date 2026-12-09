@@ -1,6 +1,6 @@
 {
   "name": "lite-template",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "description": "Ultra lightweight, zero-dependency async template engine compatible with basic EJS syntax.",
   "type": "module",
   "files": [

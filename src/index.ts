@@ -123,15 +123,15 @@ export function compile(template: string, options: TemplateOptions = {}): Compil
     }
   }
 
-  // Fast path: static template without any EJS tags
-  if (!tplStr.includes('<%')) {
+  // Fast path: static template without any EJS tags or literal escapes
+  if (!tplStr.includes('<%') && !tplStr.includes('%%>')) {
     const staticFn: CompiledTemplate = async () => tplStr;
     if (useCache) lruSet(compiledCache, MAX_COMPILED_CACHE, tplStr, staticFn);
     return staticFn;
   }
 
   let code = '';
-  const regex = /<%(=|-|_|#)?([\s\S]*?)([-_])?%>/g;
+  const regex = /<%%|<%(=|-|_|#)?([\s\S]*?)([-_])?%>/g;
   let cursor = 0;
   let trimNextNewline = false;
   let trimNextWhitespace = false;
@@ -147,6 +147,15 @@ export function compile(template: string, options: TemplateOptions = {}): Compil
       trimNextWhitespace = false;
     }
 
+    if (match[0] === '<%%') {
+      if (textBefore) {
+        code += `__out += \`${escapeTemplateLiteralChunk(textBefore.replace(/%%>/g, '%>'))}\`;\n`;
+      }
+      code += `__out += '<%';\n`;
+      cursor = match.index + 3;
+      continue;
+    }
+
     const type = match[1];
     const closeFlag = match[3];
     let rawBody = match[2];
@@ -160,7 +169,7 @@ export function compile(template: string, options: TemplateOptions = {}): Compil
     }
 
     if (textBefore) {
-      code += `__out += \`${escapeTemplateLiteralChunk(textBefore)}\`;\n`;
+      code += `__out += \`${escapeTemplateLiteralChunk(textBefore.replace(/%%>/g, '%>'))}\`;\n`;
     }
 
     if (type === '#') {
@@ -199,7 +208,7 @@ export function compile(template: string, options: TemplateOptions = {}): Compil
     textAfter = textAfter.replace(/^\s+/, '');
   }
   if (textAfter) {
-    code += `__out += \`${escapeTemplateLiteralChunk(textAfter)}\`;\n`;
+    code += `__out += \`${escapeTemplateLiteralChunk(textAfter.replace(/%%>/g, '%>'))}\`;\n`;
   }
 
   const wrappedCode = `let __out = '';\nwith (__data || {}) {\n${code}\nreturn __out;\n}`;

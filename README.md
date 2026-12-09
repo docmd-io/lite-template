@@ -15,7 +15,7 @@
 
 Most legacy engines (like `EJS`) were built in the pre-Promise era of Node.js. They execute template logic synchronously, which can block the event loop in high-throughput environments or when templates require database/API interaction.
 
-`lite-tpl` compiles logic directly into native, V8-optimized **`AsyncFunction`** objects. This enables seamless, non-blocking template execution that leverages existing JavaScript primitives for maximum efficiency.
+`lite-template` compiles logic directly into native, V8-optimized **`AsyncFunction`** objects. This enables seamless, non-blocking template execution that leverages existing JavaScript primitives for maximum efficiency.
 
 ### Technical Limitations (Design Philosophy)
 
@@ -53,7 +53,7 @@ npm install lite-template
 ### Basic Rendering
 
 ```javascript
-import { render } from 'lite-tpl';
+import { render } from 'lite-template';
 
 const template = `<h2>Hello, <%= name %></h2>`;
 const html = await render(template, { name: "System" });

@@ -151,6 +151,16 @@ describe('single evaluation, caching, whitespace slurp, and security guards', ()
     assert.equal(out, 'aB\nc');
   });
 
+  it('matches EJS for null output, -%>/<%_ _%> trimming, and <%% literal tags (#5)', async () => {
+    assert.equal(await render('<p><%= v %></p>', { v: null }), '<p></p>');
+    assert.equal(await render('<p><%- v %></p>', { v: null }), '<p></p>');
+    assert.equal(await render('<% if (true) { -%>\nline\n<% } -%>\n', {}), 'line\n');
+    assert.equal(await render('  <%_ if (true) { _%>\nx\n  <%_ } _%>\n', {}), 'x\n');
+    assert.equal(await render('<%% not a tag %>', {}), '<% not a tag %>');
+    assert.equal(await render('<%%= literal %> and <%= val %>', { val: 'ok' }), '<%= literal %> and ok');
+    assert.equal(await render('closing %%> literal', {}), 'closing %> literal');
+  });
+
   it('enforces options.root path traversal boundary (CWE-22) and circular include depth', async () => {
     const os = await import('node:os');
     const fs = await import('node:fs/promises');
